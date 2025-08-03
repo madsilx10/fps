@@ -1,0 +1,827 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3D Monster Hunt</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #000;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            touch-action: none;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #fff;
+            font-size: 18px;
+            z-index: 100;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            font-weight: bold;
+        }
+        
+        #crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 30px;
+            height: 30px;
+            pointer-events: none;
+            z-index: 101;
+        }
+        
+        #crosshair::before,
+        #crosshair::after {
+            content: '';
+            position: absolute;
+            background: #00ff00;
+            box-shadow: 0 0 10px #00ff00;
+        }
+        
+        #crosshair::before {
+            width: 3px;
+            height: 30px;
+            left: 13px;
+            top: 0;
+        }
+        
+        #crosshair::after {
+            width: 30px;
+            height: 3px;
+            left: 0;
+            top: 13px;
+        }
+        
+        #mobileControls {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 200px;
+            z-index: 102;
+            display: none;
+        }
+        
+        #joystick {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 120px;
+            height: 120px;
+            background: rgba(255,255,255,0.2);
+            border: 3px solid rgba(255,255,255,0.5);
+            border-radius: 50%;
+            touch-action: none;
+        }
+        
+        #joystickKnob {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 40px;
+            height: 40px;
+            background: rgba(255,255,255,0.8);
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            transition: all 0.1s ease;
+        }
+        
+        #fireButton {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            width: 80px;
+            height: 80px;
+            background: rgba(255,0,0,0.7);
+            border: 3px solid #fff;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 14px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+            user-select: none;
+        }
+        
+        #weaponSwitcher {
+            position: absolute;
+            bottom: 120px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .weaponBtn {
+            width: 60px;
+            height: 40px;
+            background: rgba(0,0,255,0.7);
+            border: 2px solid #fff;
+            border-radius: 5px;
+            color: #fff;
+            font-size: 12px;
+            font-weight: bold;
+            touch-action: none;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .weaponBtn.active {
+            background: rgba(0,255,0,0.7);
+        }
+        
+        #codeDisplay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: #00ff00;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.8);
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            z-index: 200;
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 14px;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            z-index: 100;
+        }
+        
+        @media (max-width: 768px) {
+            #mobileControls {
+                display: block;
+            }
+            #instructions {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="gameContainer">
+        <div id="ui">
+            <div>Score: <span id="score">0</span></div>
+            <div>Kills: <span id="kills">0</span>/15</div>
+            <div>Ammo: <span id="ammo">30</span></div>
+            <div>Health: <span id="health">100</span></div>
+            <div>Weapon: <span id="currentWeapon">Pistol</span></div>
+        </div>
+        
+        <div id="crosshair"></div>
+        
+        <div id="codeDisplay">
+            Code: <span id="collectedCode">@</span>
+        </div>
+        
+        <div id="mobileControls">
+            <div id="joystick">
+                <div id="joystickKnob"></div>
+            </div>
+            <div id="fireButton">FIRE</div>
+            <div id="weaponSwitcher">
+                <div class="weaponBtn active" data-weapon="0">PISTOL</div>
+                <div class="weaponBtn" data-weapon="1">RIFLE</div>
+                <div class="weaponBtn" data-weapon="2">SHOTGUN</div>
+            </div>
+        </div>
+        
+        <div id="instructions">
+            PC: WASD - Move | Mouse - Look | Click - Shoot | 1,2,3 - Switch Weapons | R - Reload
+        </div>
+        
+        <div id="gameOver">
+            <h1>GAME OVER</h1>
+            <p>Final Score: <span id="finalScore">0</span></p>
+            <p>Code Collected: <span id="finalCode">@</span></p>
+            <button onclick="location.reload()" style="margin-top:20px;padding:10px 20px;font-size:16px;">Play Again</button>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        // Game variables
+        let scene, camera, renderer, clock;
+        let player, enemies = [], bullets = [];
+        let keys = {}, mouseX = 0, mouseY = 0;
+        let isPointerLocked = false, isMobile = false;
+        let gameRunning = true;
+        
+        // Game stats
+        let score = 0, kills = 0, health = 100;
+        let targetCode = "Ethereum_OS";
+        let collectedCode = "@";
+        
+        // Weapons system
+        let weapons = [
+            { name: "Pistol", damage: 25, ammo: 30, maxAmmo: 30, fireRate: 300, spread: 0.02, sound: 400 },
+            { name: "Rifle", damage: 35, ammo: 20, maxAmmo: 20, fireRate: 150, spread: 0.01, sound: 300 },
+            { name: "Shotgun", damage: 15, ammo: 8, maxAmmo: 8, fireRate: 800, spread: 0.1, sound: 200, pellets: 5 }
+        ];
+        let currentWeapon = 0;
+        let lastShot = 0;
+        
+        // Mobile controls
+        let joystickActive = false;
+        let joystickCenter = { x: 0, y: 0 };
+        let moveVector = { x: 0, y: 0 };
+        
+        // Audio context
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        
+        // Detect mobile
+        isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent) || window.innerWidth < 768;
+        
+        function playSound(frequency, duration, type = 'sine', volume = 0.1) {
+            try {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.value = frequency;
+                oscillator.type = type;
+                
+                gainNode.gain.setValueAtTime(volume, audioContext.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioContext.currentTime + duration);
+                
+                oscillator.start(audioContext.currentTime);
+                oscillator.stop(audioContext.currentTime + duration);
+            } catch(e) {}
+        }
+        
+        // Monster class
+        class Monster {
+            constructor() {
+                this.mesh = new THREE.Group();
+                this.health = 100;
+                this.speed = 0.02;
+                this.attackRange = 3;
+                this.lastAttack = 0;
+                this.size = 1.5;
+                
+                // Create monster body (cartoon style)
+                const bodyGeometry = new THREE.SphereGeometry(this.size, 8, 6);
+                const bodyMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+                this.body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                this.mesh.add(this.body);
+                
+                // Eyes
+                const eyeGeometry = new THREE.SphereGeometry(0.2, 6, 4);
+                const eyeMaterial = new THREE.MeshLambertMaterial({ color: 0xff0000 });
+                
+                this.leftEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+                this.leftEye.position.set(-0.4, 0.3, 1.2);
+                this.mesh.add(this.leftEye);
+                
+                this.rightEye = new THREE.Mesh(eyeGeometry, eyeMaterial);
+                this.rightEye.position.set(0.4, 0.3, 1.2);
+                this.mesh.add(this.rightEye);
+                
+                // Arms
+                const armGeometry = new THREE.CylinderGeometry(0.2, 0.3, 1.5);
+                const armMaterial = new THREE.MeshLambertMaterial({ color: 0x654321 });
+                
+                this.leftArm = new THREE.Mesh(armGeometry, armMaterial);
+                this.leftArm.position.set(-1, 0, 0);
+                this.leftArm.rotation.z = Math.PI / 4;
+                this.mesh.add(this.leftArm);
+                
+                this.rightArm = new THREE.Mesh(armGeometry, armMaterial);
+                this.rightArm.position.set(1, 0, 0);
+                this.rightArm.rotation.z = -Math.PI / 4;
+                this.mesh.add(this.rightArm);
+                
+                // Random position
+                this.mesh.position.set(
+                    (Math.random() - 0.5) * 100,
+                    this.size,
+                    (Math.random() - 0.5) * 100
+                );
+                
+                scene.add(this.mesh);
+            }
+            
+            update() {
+                if (!gameRunning) return;
+                
+                // Move towards player
+                const playerPos = camera.position.clone();
+                const monsterPos = this.mesh.position.clone();
+                const direction = playerPos.sub(monsterPos).normalize();
+                
+                this.mesh.position.add(direction.multiplyScalar(this.speed));
+                this.mesh.lookAt(camera.position);
+                
+                // Attack player if close
+                const distance = this.mesh.position.distanceTo(camera.position);
+                if (distance < this.attackRange && Date.now() - this.lastAttack > 1000) {
+                    health -= 20;
+                    this.lastAttack = Date.now();
+                    playSound(150, 0.3, 'sawtooth', 0.2);
+                    
+                    if (health <= 0) {
+                        gameOver();
+                    }
+                }
+                
+                // Animate
+                this.body.rotation.y += 0.05;
+                this.leftArm.rotation.z = Math.sin(Date.now() * 0.01) * 0.5 + Math.PI / 4;
+                this.rightArm.rotation.z = Math.sin(Date.now() * 0.01 + Math.PI) * 0.5 - Math.PI / 4;
+            }
+            
+            takeDamage(damage) {
+                this.health -= damage;
+                this.body.material.color.setHex(0xff0000);
+                setTimeout(() => {
+                    if (this.body.material) {
+                        this.body.material.color.setHex(0x8B4513);
+                    }
+                }, 100);
+                
+                if (this.health <= 0) {
+                    scene.remove(this.mesh);
+                    score += 100;
+                    kills++;
+                    
+                    // Award code letter
+                    if (kills % 15 === 0 && collectedCode.length < targetCode.length + 1) {
+                        const nextChar = targetCode[collectedCode.length - 1];
+                        collectedCode += nextChar;
+                        playSound(800, 0.5, 'square', 0.3);
+                    }
+                    
+                    playSound(600, 0.2, 'triangle');
+                    return true;
+                }
+                return false;
+            }
+        }
+        
+        // Bullet class
+        class Bullet {
+            constructor(position, direction, weapon) {
+                this.mesh = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.1, 6, 4),
+                    new THREE.MeshBasicMaterial({ color: 0xffff00 })
+                );
+                
+                this.mesh.position.copy(position);
+                this.direction = direction.normalize();
+                this.speed = 2;
+                this.life = 100;
+                this.damage = weapon.damage;
+                
+                scene.add(this.mesh);
+            }
+            
+            update() {
+                this.mesh.position.add(this.direction.clone().multiplyScalar(this.speed));
+                this.life--;
+                
+                // Check collision with monsters
+                for (let i = enemies.length - 1; i >= 0; i--) {
+                    const enemy = enemies[i];
+                    const distance = this.mesh.position.distanceTo(enemy.mesh.position);
+                    
+                    if (distance < enemy.size) {
+                        if (enemy.takeDamage(this.damage)) {
+                            enemies.splice(i, 1);
+                        }
+                        scene.remove(this.mesh);
+                        return false;
+                    }
+                }
+                
+                return this.life > 0;
+            }
+        }
+        
+        function init() {
+            // Scene setup
+            scene = new THREE.Scene();
+            scene.fog = new THREE.Fog(0x228B22, 1, 100);
+            
+            camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 2, 0);
+            
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x87CEEB);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('gameContainer').appendChild(renderer.domElement);
+            
+            clock = new THREE.Clock();
+            
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 50, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.camera.near = 0.1;
+            directionalLight.shadow.camera.far = 200;
+            directionalLight.shadow.camera.left = -50;
+            directionalLight.shadow.camera.right = 50;
+            directionalLight.shadow.camera.top = 50;
+            directionalLight.shadow.camera.bottom = -50;
+            scene.add(directionalLight);
+            
+            // Create forest environment
+            createForest();
+            
+            // Spawn initial monsters
+            for (let i = 0; i < 3; i++) {
+                spawnMonster();
+            }
+            
+            // Event listeners
+            setupEventListeners();
+            
+            // Start game loop
+            animate();
+        }
+        
+        function createForest() {
+            // Ground
+            const groundGeometry = new THREE.PlaneGeometry(200, 200);
+            const groundMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+            const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+            
+            // Trees
+            for (let i = 0; i < 50; i++) {
+                createTree();
+            }
+            
+            // Rocks
+            for (let i = 0; i < 20; i++) {
+                createRock();
+            }
+        }
+        
+        function createTree() {
+            const tree = new THREE.Group();
+            
+            // Trunk
+            const trunkGeometry = new THREE.CylinderGeometry(0.5, 0.8, 8);
+            const trunkMaterial = new THREE.MeshLambertMaterial({ color: 0x8B4513 });
+            const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
+            trunk.position.y = 4;
+            trunk.castShadow = true;
+            tree.add(trunk);
+            
+            // Leaves
+            const leavesGeometry = new THREE.SphereGeometry(4, 8, 6);
+            const leavesMaterial = new THREE.MeshLambertMaterial({ color: 0x228B22 });
+            const leaves = new THREE.Mesh(leavesGeometry, leavesMaterial);
+            leaves.position.y = 10;
+            leaves.castShadow = true;
+            tree.add(leaves);
+            
+            // Random position
+            tree.position.set(
+                (Math.random() - 0.5) * 180,
+                0,
+                (Math.random() - 0.5) * 180
+            );
+            
+            scene.add(tree);
+        }
+        
+        function createRock() {
+            const rockGeometry = new THREE.SphereGeometry(Math.random() * 1.5 + 0.5, 6, 4);
+            const rockMaterial = new THREE.MeshLambertMaterial({ color: 0x696969 });
+            const rock = new THREE.Mesh(rockGeometry, rockMaterial);
+            
+            rock.position.set(
+                (Math.random() - 0.5) * 150,
+                rock.geometry.parameters.radius,
+                (Math.random() - 0.5) * 150
+            );
+            
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            scene.add(rock);
+        }
+        
+        function spawnMonster() {
+            if (enemies.length < 8) {
+                enemies.push(new Monster());
+            }
+        }
+        
+        function setupEventListeners() {
+            // Keyboard
+            document.addEventListener('keydown', (e) => {
+                keys[e.code] = true;
+                
+                if (e.code === 'Digit1') currentWeapon = 0;
+                if (e.code === 'Digit2') currentWeapon = 1;
+                if (e.code === 'Digit3') currentWeapon = 2;
+                if (e.code === 'KeyR') reload();
+            });
+            
+            document.addEventListener('keyup', (e) => {
+                keys[e.code] = false;
+            });
+            
+            // Mouse
+            document.addEventListener('mousemove', (e) => {
+                if (isPointerLocked) {
+                    mouseX += e.movementX * 0.002;
+                    mouseY += e.movementY * 0.002;
+                    mouseY = Math.max(-Math.PI/2, Math.min(Math.PI/2, mouseY));
+                }
+            });
+            
+            renderer.domElement.addEventListener('click', () => {
+                if (!isPointerLocked && !isMobile) {
+                    renderer.domElement.requestPointerLock();
+                } else if (isPointerLocked || isMobile) {
+                    shoot();
+                }
+            });
+            
+            document.addEventListener('pointerlockchange', () => {
+                isPointerLocked = document.pointerLockElement === renderer.domElement;
+            });
+            
+            // Mobile controls
+            if (isMobile) {
+                setupMobileControls();
+            }
+            
+            // Window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+        
+        function setupMobileControls() {
+            const joystick = document.getElementById('joystick');
+            const joystickKnob = document.getElementById('joystickKnob');
+            const fireButton = document.getElementById('fireButton');
+            const weaponBtns = document.querySelectorAll('.weaponBtn');
+            
+            // Joystick
+            joystick.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                joystickActive = true;
+                const rect = joystick.getBoundingClientRect();
+                joystickCenter.x = rect.left + rect.width / 2;
+                joystickCenter.y = rect.top + rect.height / 2;
+            });
+            
+            document.addEventListener('touchmove', (e) => {
+                if (joystickActive && e.touches.length > 0) {
+                    const touch = e.touches[0];
+                    const dx = touch.clientX - joystickCenter.x;
+                    const dy = touch.clientY - joystickCenter.y;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const maxDistance = 40;
+                    
+                    if (distance > maxDistance) {
+                        moveVector.x = (dx / distance) * maxDistance;
+                        moveVector.y = (dy / distance) * maxDistance;
+                    } else {
+                        moveVector.x = dx;
+                        moveVector.y = dy;
+                    }
+                    
+                    joystickKnob.style.transform = `translate(${moveVector.x - 20}px, ${moveVector.y - 20}px)`;
+                }
+                
+                // Look around with second touch
+                if (e.touches.length > 1) {
+                    const touch = e.touches[1];
+                    const deltaX = (touch.clientX - window.innerWidth / 2) * 0.0005;
+                    const deltaY = (touch.clientY - window.innerHeight / 2) * 0.0005;
+                    mouseX -= deltaX;
+                    mouseY -= deltaY;
+                    mouseY = Math.max(-Math.PI/3, Math.min(Math.PI/3, mouseY));
+                }
+            });
+            
+            document.addEventListener('touchend', (e) => {
+                if (joystickActive && e.touches.length === 0) {
+                    joystickActive = false;
+                    moveVector.x = 0;
+                    moveVector.y = 0;
+                    joystickKnob.style.transform = 'translate(-20px, -20px)';
+                }
+            });
+            
+            // Fire button
+            fireButton.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                shoot();
+            });
+            
+            // Weapon buttons
+            weaponBtns.forEach((btn, index) => {
+                btn.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    currentWeapon = index;
+                    updateWeaponUI();
+                });
+            });
+            
+            // Touch look around (single touch on main screen)
+            renderer.domElement.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    lastTouchX = touch.clientX;
+                    lastTouchY = touch.clientY;
+                }
+            });
+            
+            let lastTouchX = 0, lastTouchY = 0;
+            renderer.domElement.addEventListener('touchmove', (e) => {
+                if (e.touches.length === 1) {
+                    e.preventDefault();
+                    const touch = e.touches[0];
+                    const deltaX = (touch.clientX - lastTouchX) * 0.003;
+                    const deltaY = (touch.clientY - lastTouchY) * 0.003;
+                    
+                    mouseX -= deltaX;
+                    mouseY -= deltaY;
+                    mouseY = Math.max(-Math.PI/3, Math.min(Math.PI/3, mouseY));
+                    
+                    lastTouchX = touch.clientX;
+                    lastTouchY = touch.clientY;
+                }
+            });
+        }
+        
+        function updateWeaponUI() {
+            document.querySelectorAll('.weaponBtn').forEach((btn, index) => {
+                btn.classList.toggle('active', index === currentWeapon);
+            });
+        }
+        
+        function shoot() {
+            if (!gameRunning) return;
+            
+            const weapon = weapons[currentWeapon];
+            const now = Date.now();
+            
+            if (now - lastShot < weapon.fireRate || weapon.ammo <= 0) return;
+            
+            lastShot = now;
+            weapon.ammo--;
+            
+            const direction = new THREE.Vector3(0, 0, -1);
+            direction.applyQuaternion(camera.quaternion);
+            
+            // Create bullets (shotgun creates multiple)
+            const pellets = weapon.pellets || 1;
+            for (let i = 0; i < pellets; i++) {
+                const bulletDir = direction.clone();
+                bulletDir.x += (Math.random() - 0.5) * weapon.spread;
+                bulletDir.y += (Math.random() - 0.5) * weapon.spread;
+                bulletDir.z += (Math.random() - 0.5) * weapon.spread;
+                
+                bullets.push(new Bullet(camera.position.clone(), bulletDir, weapon));
+            }
+            
+            playSound(weapon.sound, 0.1, 'sawtooth');
+        }
+        
+        function reload() {
+            const weapon = weapons[currentWeapon];
+            weapon.ammo = weapon.maxAmmo;
+            playSound(300, 0.3, 'triangle');
+        }
+        
+        function updateMovement() {
+            const moveSpeed = 0.1;
+            const moveVector3D = new THREE.Vector3();
+            
+            if (isMobile) {
+                // Mobile movement
+                if (moveVector.x !== 0 || moveVector.y !== 0) {
+                    moveVector3D.x = moveVector.x * moveSpeed * 0.01;
+                    moveVector3D.z = moveVector.y * moveSpeed * 0.01;
+                }
+            } else {
+                // PC movement
+                if (keys['KeyW']) moveVector3D.z -= moveSpeed;
+                if (keys['KeyS']) moveVector3D.z += moveSpeed;
+                if (keys['KeyA']) moveVector3D.x -= moveSpeed;
+                if (keys['KeyD']) moveVector3D.x += moveSpeed;
+            }
+            
+            // Apply movement relative to camera direction
+            moveVector3D.applyQuaternion(camera.quaternion);
+            camera.position.add(moveVector3D);
+            
+            // Keep player above ground
+            camera.position.y = Math.max(2, camera.position.y);
+        }
+        
+        function updateCamera() {
+            camera.rotation.order = 'YXZ';
+            camera.rotation.y = mouseX;
+            camera.rotation.x = mouseY;
+        }
+        
+        function updateUI() {
+            document.getElementById('score').textContent = score;
+            document.getElementById('kills').textContent = kills;
+            document.getElementById('ammo').textContent = weapons[currentWeapon].ammo;
+            document.getElementById('health').textContent = Math.max(0, health);
+            document.getElementById('currentWeapon').textContent = weapons[currentWeapon].name;
+            document.getElementById('collectedCode').textContent = collectedCode;
+            
+            updateWeaponUI();
+        }
+        
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('finalCode').textContent = collectedCode;
+            document.getElementById('gameOver').style.display = 'flex';
+        }
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            if (!gameRunning) return;
+            
+            // Update movement and camera
+            updateMovement();
+            updateCamera();
+            
+            // Update enemies
+            enemies.forEach(enemy => enemy.update());
+            
+            // Update bullets
+            bullets = bullets.filter(bullet => bullet.update());
+            
+            // Spawn new monsters occasionally
+            if (Math.random() < 0.01) {
+                spawnMonster();
+            }
+            
+            // Update UI
+            updateUI();
+            
+            // Render
+            renderer.render(scene, camera);
+        }
+        
+        // Initialize game
+        init();
+    </script>
+</body>
+</html>
